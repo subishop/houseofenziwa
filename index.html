@@ -45,6 +45,12 @@ form{display:grid;gap:calc(var(--u)*1.1)}
 .f input::placeholder{color:rgba(242,234,207,.62)}
 .f input:focus{border-color:var(--cream);background:rgba(242,234,207,.13)}
 .f input.bad{border-color:var(--flame)}
+.f.tel{display:flex;gap:8px}
+.f.tel select{flex:0 0 auto;height:clamp(40px,calc(var(--u)*6),50px);padding:0 30px 0 12px;background:rgba(242,234,207,.07) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23F2EACF'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border:1px solid rgba(242,234,207,.5);border-radius:0;color:var(--cream);font:400 16px var(--sans);outline:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+.f.tel select:focus{border-color:var(--cream)}
+.f.tel select option{color:#173244;background:#fff}
+.f.tel input{flex:1 1 auto;min-width:0}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 button.go{height:clamp(44px,calc(var(--u)*6.4),54px);border:0;background:var(--flame);color:#fff;font:500 15px var(--jost);letter-spacing:.2em;text-transform:uppercase;cursor:pointer;transition:filter .2s}
 button.go:hover{filter:brightness(1.08)} button.go:disabled{opacity:.6;cursor:default}
@@ -98,8 +104,8 @@ button.go:hover{filter:brightness(1.08)} button.go:disabled{opacity:.6;cursor:de
     <div id="box">
       <form id="f" novalidate>
         <div class="f"><input id="nm" name="name" type="text" autocomplete="name" placeholder="Your name" maxlength="80" aria-label="Your name"></div>
-        <div class="f"><input id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="WhatsApp number" maxlength="24" aria-label="WhatsApp number"></div>
-        <div class="f"><input id="em" name="email" type="email" autocomplete="email" placeholder="Email (optional)" maxlength="120" aria-label="Email, optional"></div>
+        <div class="f tel"><select id="cc" aria-label="Country code"></select><input id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="WhatsApp number" maxlength="20" aria-label="WhatsApp number"></div>
+        <div class="f"><input id="em" name="email" type="email" autocomplete="email" placeholder="Email" maxlength="120" aria-label="Email"></div>
         <div class="hp" aria-hidden="true"><input id="hp" type="text" tabindex="-1" autocomplete="off"></div>
         <button class="go" id="go" type="submit">Tell me first</button>
         <p class="msg" id="msg" role="status"></p>
@@ -163,13 +169,23 @@ timer=setInterval(function(){ show((cur+1)%S.length); },4200);   // drifts throu
 var FORM="https://docs.google.com/forms/d/e/1FAIpQLSctYq7JgF_xqbZmptYZoW47asasEkJ8AUhl3pc-xVz1D7kGlw/formResponse", E={name:"978948662",phone:"1666999239",email:"1275354400"};
 var f=document.getElementById("f"), nm=document.getElementById("nm"), ph=document.getElementById("ph"), em=document.getElementById("em"),
     msg=document.getElementById("msg"), go=document.getElementById("go"), box=document.getElementById("box");
+/* country code list: code, label, mobile number length without the leading 0, allowed first digits */
+var CC=[["256","UG +256",9,/^7/],["254","KE +254",9,/^[17]/],["255","TZ +255",9,/^[67]/],["250","RW +250",9,/^7/],["211","SS +211",9,/^9/],
+  ["243","CD +243",9,/^[89]/],["234","NG +234",10,/^[789]/],["27","ZA +27",9,/^[678]/],["971","AE +971",9,/^5/],["44","UK +44",10,/^7/],["1","US +1",10,/^[2-9]/]];
+var cc=document.getElementById("cc");
+CC.forEach(function(c,i){ var o=document.createElement("option"); o.value=i; o.textContent=c[1]; cc.appendChild(o); });
+/* the local number: digits only, the country code taken off if they typed it, then the leading 0 taken off */
+function local(c){ var d=ph.value.replace(/\D/g,""); if(d.indexOf("00"+c[0])===0) d=d.slice(2+c[0].length); else if(d.length>c[2]+1&&d.indexOf(c[0])===0) d=d.slice(c[0].length); return d.replace(/^0/,""); }
 [nm,ph,em].forEach(function(i){ i.addEventListener("input",function(){ i.classList.remove("bad"); msg.textContent=""; }); });
+cc.addEventListener("change",function(){ ph.classList.remove("bad"); msg.textContent=""; });
 f.addEventListener("submit",function(ev){
   ev.preventDefault();
-  var n=nm.value.trim(), p=ph.value.trim(), e=em.value.trim(), digits=p.replace(/\D/g,"");
+  var n=nm.value.trim(), e=em.value.trim(), c=CC[+cc.value], d=local(c), p="+"+c[0]+d;
   if(n.length<2){ nm.classList.add("bad"); msg.textContent="Please add your name."; nm.focus(); return; }
-  if(digits.length<9||digits.length>15){ ph.classList.add("bad"); msg.textContent="Please add your WhatsApp number."; ph.focus(); return; }
-  if(e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){ em.classList.add("bad"); msg.textContent="That email does not look right."; em.focus(); return; }
+  if(!d){ ph.classList.add("bad"); msg.textContent="Please add your WhatsApp number."; ph.focus(); return; }
+  if(d.length!==c[2]||!c[3].test(d)){ ph.classList.add("bad"); msg.textContent="That number does not look right for "+c[1]+". Check the country and the number."; ph.focus(); return; }
+  if(!e){ em.classList.add("bad"); msg.textContent="Please add your email."; em.focus(); return; }
+  if(!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[A-Za-z]{2,}$/.test(e)){ em.classList.add("bad"); msg.textContent="That email does not look right."; em.focus(); return; }
   if(document.getElementById("hp").value){ box.classList.add("sent"); return; }
   go.disabled=true; go.textContent="Sending";
   var d=new URLSearchParams(); d.append("entry."+E.name,n); d.append("entry."+E.phone,p); d.append("entry."+E.email,e);
